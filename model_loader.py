@@ -7,22 +7,38 @@ for the chatbot application.
 
 import torch
 from transformers import AutoTokenizer, AutoModelForCausalLM, pipeline
-from typing import Optional, Tuple
+from typing import Optional, Tuple, Dict, Any
 
 
 class ModelLoader:
     """Handles loading and management of Hugging Face text generation models."""
     
-    def __init__(self, model_name: str = "distilgpt2", device: str = "auto"):
+    def __init__(self, model_config: Dict[str, Any] = None):
         """
         Initialize the model loader.
         
         Args:
-            model_name: Name of the Hugging Face model to load
-            device: Device to run the model on ("auto", "cpu", "cuda")
+            model_config: Model configuration dictionary with keys:
+                         - name: Model name (default: "distilgpt2")
+                         - device: Device to run on (default: "auto")
+                         - max_tokens: Maximum tokens to generate (default: 150)
+                         - temperature: Sampling temperature (default: 0.7)
         """
-        self.model_name = model_name
-        self.device = device
+        if model_config is None:
+            model_config = {}
+        
+        self.model_name = model_config.get("name", "distilgpt2")
+        
+        # Handle device configuration intelligently
+        device_setting = model_config.get("device", "cpu")
+        if device_setting == "auto":
+            self.device = "cuda" if torch.cuda.is_available() else "cpu"
+        else:
+            self.device = device_setting
+        
+        self.max_tokens = model_config.get("max_tokens", 150)
+        self.temperature = model_config.get("temperature", 0.7)
+        
         self.tokenizer = None
         self.model = None
         self.pipeline = None
@@ -47,11 +63,15 @@ class ModelLoader:
             
             # Load model
             print("Loading model...")
+            # Load model without device_map to avoid accelerate dependency
             self.model = AutoModelForCausalLM.from_pretrained(
                 self.model_name,
-                torch_dtype=torch.float16 if torch.cuda.is_available() else torch.float32,
-                device_map=self.device
+                torch_dtype=torch.float16 if torch.cuda.is_available() and self.device == "cuda" else torch.float32
             )
+            
+            # Move model to the specified device
+            self.model = self.model.to(self.device)
+            print(f"✅ Model loaded on {self.device}")
             
             # Create text generation pipeline
             print("Creating text generation pipeline...")
@@ -59,11 +79,11 @@ class ModelLoader:
                 "text-generation",
                 model=self.model,
                 tokenizer=self.tokenizer,
-                max_new_tokens=150,
-                temperature=0.7,
+                max_new_tokens=self.max_tokens,
+                temperature=self.temperature,
                 do_sample=True,
                 pad_token_id=self.tokenizer.eos_token_id,
-                device=0 if torch.cuda.is_available() else -1
+                device=0 if self.device == "cuda" else -1
             )
             
             print("Model loaded successfully!")
@@ -91,8 +111,8 @@ class ModelLoader:
             # Generate response
             response = self.pipeline(
                 prompt,
-                max_new_tokens=150,
-                temperature=0.7,
+                max_new_tokens=self.max_tokens,
+                temperature=self.temperature,
                 do_sample=True,
                 pad_token_id=self.tokenizer.eos_token_id,
                 truncation=True

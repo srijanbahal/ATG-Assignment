@@ -9,20 +9,29 @@ import sys
 from typing import Optional
 from model_loader import ModelLoader
 from chat_memory import ChatMemory
+from config_loader import ConfigLoader
 
 
 class ChatbotInterface:
     """Handles the command-line interface for the chatbot."""
     
-    def __init__(self, model_name: str = "distilgpt2", max_memory_turns: int = 5):
+    def __init__(self, config_loader: ConfigLoader = None):
         """
         Initialize the chatbot interface.
         
         Args:
-            model_name: Name of the Hugging Face model to use
-            max_memory_turns: Maximum number of conversation turns to keep in memory
+            config_loader: Configuration loader instance. If None, creates a new one.
         """
-        self.model_loader = ModelLoader(model_name)
+        if config_loader is None:
+            config_loader = ConfigLoader()
+        
+        self.config_loader = config_loader
+        
+        # Get configuration values
+        model_config = config_loader.get_model_config()
+        max_memory_turns = config_loader.get_max_memory_turns()
+        
+        self.model_loader = ModelLoader(model_config)
         self.chat_memory = ChatMemory(max_memory_turns)
         self.running = False
         
@@ -41,9 +50,13 @@ class ChatbotInterface:
         if success:
             print(f"✅ {message}")
             model_info = self.model_loader.get_model_info()
+            config_info = self.config_loader.get_config_info()
             print(f"📊 Model: {model_info.get('model_name', 'Unknown')}")
             print(f"💾 Parameters: {model_info.get('parameters', 0):,}")
             print(f"🖥️  Device: {model_info.get('device', 'Unknown')}")
+            print(f"🔧 Max Tokens: {config_info.get('model_max_tokens', 150)}")
+            print(f"🌡️  Temperature: {config_info.get('model_temperature', 0.7)}")
+            print(f"🧠 Memory Turns: {config_info.get('max_memory_turns', 5)}")
             print("=" * 50)
             return True
         else:
@@ -142,7 +155,9 @@ class ChatbotInterface:
             full_prompt = self.chat_memory.get_full_prompt(user_input)
             
             # Generate response using the model
-            print("🤔 Thinking...")
+            interface_config = self.config_loader.get_interface_config()
+            if interface_config.get("show_thinking", True):
+                print("🤔 Thinking...")
             response = self.model_loader.generate_response(full_prompt)
             
             # Add bot response to memory
@@ -211,7 +226,10 @@ class ChatbotInterface:
         Args:
             model_name: Name of the Hugging Face model to use
         """
-        self.model_loader = ModelLoader(model_name)
+        # Update config and reload
+        self.config_loader.set_config("model.name", model_name)
+        model_config = self.config_loader.get_model_config()
+        self.model_loader = ModelLoader(model_config)
         self.run()
     
     def get_conversation_history(self) -> str:
@@ -226,10 +244,9 @@ class ChatbotInterface:
 
 def main():
     """Main function to run the chatbot interface."""
-    # You can customize the model here
-    model_name = "distilgpt2"  # Change this to use a different model
-    
-    interface = ChatbotInterface(model_name=model_name, max_memory_turns=5)
+    # Load configuration and create interface
+    config_loader = ConfigLoader()
+    interface = ChatbotInterface(config_loader)
     interface.run()
 
 

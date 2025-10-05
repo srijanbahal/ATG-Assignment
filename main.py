@@ -8,6 +8,7 @@ It orchestrates all components and provides a simple way to run the chatbot.
 import sys
 import argparse
 from interface import ChatbotInterface
+from config_loader import ConfigLoader
 
 
 def parse_arguments():
@@ -17,9 +18,9 @@ def parse_arguments():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  python main.py                           # Run with default model (distilgpt2)
-  python main.py --model gpt2              # Run with GPT-2 model
-  python main.py --memory-turns 3          # Keep only 3 conversation turns
+  python main.py                           # Run with settings from config.json
+  python main.py --model gpt2              # Override model from command line
+  python main.py --memory-turns 3          # Override memory turns from command line
   python main.py --model microsoft/DialoGPT-small --memory-turns 7
         """
     )
@@ -27,15 +28,15 @@ Examples:
     parser.add_argument(
         "--model",
         type=str,
-        default="distilgpt2",
-        help="Hugging Face model name (default: distilgpt2)"
+        default=None,
+        help="Hugging Face model name (overrides config file)"
     )
     
     parser.add_argument(
         "--memory-turns",
         type=int,
-        default=5,
-        help="Maximum conversation turns to keep in memory (default: 5)"
+        default=None,
+        help="Maximum conversation turns to keep in memory (overrides config file)"
     )
     
     parser.add_argument(
@@ -56,17 +57,31 @@ def main():
         # Parse command line arguments
         args = parse_arguments()
         
+        # Load configuration
+        config_loader = ConfigLoader()
+        
+        # Override config with command line arguments if provided
+        if args.model is not None:
+            config_loader.set_config("model.name", args.model)
+            print(f"📝 Overriding model from command line: {args.model}")
+        
+        if args.memory_turns is not None:
+            config_loader.set_config("memory.max_turns", args.memory_turns)
+            print(f"📝 Overriding memory turns from command line: {args.memory_turns}")
+        
+        # Display configuration
+        config_info = config_loader.get_config_info()
         print(f"📋 Configuration:")
-        print(f"   Model: {args.model}")
-        print(f"   Memory turns: {args.memory_turns}")
+        print(f"   Config file: {config_info['config_file']}")
+        print(f"   Model: {config_info['model_name']}")
+        print(f"   Memory turns: {config_info['max_memory_turns']}")
+        print(f"   Max tokens: {config_info['model_max_tokens']}")
+        print(f"   Temperature: {config_info['model_temperature']}")
+        print(f"   Device: {config_info['model_device']}")
         print()
         
         # Create and run the chatbot interface
-        interface = ChatbotInterface(
-            model_name=args.model,
-            max_memory_turns=args.memory_turns
-        )
-        
+        interface = ChatbotInterface(config_loader)
         interface.run()
         
     except KeyboardInterrupt:

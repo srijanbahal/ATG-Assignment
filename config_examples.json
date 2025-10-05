@@ -1,0 +1,54 @@
+{
+  "_comment": "Example configuration files for different models",
+  
+  "distilgpt2": {
+    "model": {
+      "name": "distilgpt2",
+      "description": "Small, fast model - good for basic conversations",
+      "max_tokens": 150,
+      "temperature": 0.7,
+      "device": "auto"
+    },
+    "memory": {
+      "max_turns": 5
+    },
+    "interface": {
+      "welcome_message": true,
+      "show_thinking": true
+    }
+  },
+  
+  "gpt2": {
+    "model": {
+      "name": "gpt2",
+      "description": "Standard GPT-2 model - better quality but slower",
+      "max_tokens": 200,
+      "temperature": 0.8,
+      "device": "auto"
+    },
+    "memory": {
+      "max_turns": 7
+    },
+    "interface": {
+      "welcome_message": true,
+      "show_thinking": true
+    }
+  },
+  
+  "microsoft_dialogpt": {
+    "model": {
+      "name": "microsoft/DialoGPT-small",
+      "description": "DialoGPT model optimized for conversations",
+      "max_tokens": 100,
+      "temperature": 0.6,
+      "device": "auto"
+    },
+    "memory": {
+      "max_turns": 10
+    },
+    "interface": {
+      "welcome_message": true,
+      "show_thinking": false
+    }
+  }
+}
